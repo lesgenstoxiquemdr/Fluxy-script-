@@ -1,0 +1,252 @@
+wait("0.2")
+-- 🌊 FLUXY v7 - Chat FIX + Cartoon Draw Style + AP Spam 0.1s + Wait Char 🌊
+
+local Players          = game:GetService("Players")
+local RS               = game:GetService("ReplicatedStorage")
+local UIS              = game:GetService("UserInputService")
+local TeleportService  = game:GetService("TeleportService")
+local TextChatService  = game:GetService("TextChatService")
+local CoreGui          = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Attente que le personnage soit chargé (important sur beaucoup de jeux)
+if not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+    print("Fluxy: en attente du personnage...")
+    LocalPlayer.CharacterAdded:Wait()
+    -- Petite pause supplémentaire pour que tout soit bien chargé
+    task.wait(0.8)
+end
+
+print("🧠 Fluxy v7 chargé ! INSERT pour toggle. (Perso OK)")
+
+-------------------------------------------------
+-- 🔎 Joueur le plus proche
+-------------------------------------------------
+local function GetClosestPlayer()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+
+    local myPos = hrp.Position
+    local closest, dist = nil, math.huge
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            local otherHRP = plr.Character:FindFirstChild("HumanoidRootPart")
+            if otherHRP then
+                local d = (otherHRP.Position - myPos).Magnitude
+                if d < dist then
+                    dist = d
+                    closest = plr
+                end
+            end
+        end
+    end
+
+    return closest
+end
+
+-------------------------------------------------
+-- 💬 Envoi chat (ancien + nouveau système)
+-------------------------------------------------
+local function SendChatMessage(msg)
+    -- Ancien système de chat
+    local chatEvents = RS:FindFirstChild("DefaultChatSystemChatEvents")
+    if chatEvents then
+        local remote = chatEvents:FindFirstChild("SayMessageRequest")
+        if remote then
+            pcall(function()
+                remote:FireServer(msg, "All")
+            end)
+            return true
+        end
+    end
+
+    -- Nouveau système TextChatService
+    if TextChatService and TextChatService.ChatInputBarConfiguration then
+        local channel = TextChatService.ChatInputBarConfiguration.TargetTextChannel
+        if channel then
+            pcall(function()
+                channel:SendAsync(msg)
+            end)
+            return true
+        end
+    end
+
+    warn("Fluxy: impossible d'envoyer le message chat.")
+    return false
+end
+
+-------------------------------------------------
+-- 🎨 GUI
+-------------------------------------------------
+local SG = Instance.new("ScreenGui")
+SG.Name = "FluxyDessin"
+SG.ResetOnSpawn = false
+SG.Parent = CoreGui
+
+local Frame = Instance.new("Frame")
+Frame.Parent = SG
+Frame.Size = UDim2.new(0, 158, 0, 230)
+Frame.Position = UDim2.new(0.5, -79, 0.4, -115)
+Frame.BackgroundColor3 = Color3.fromRGB(235, 225, 255)
+Frame.BorderSizePixel = 0
+Frame.Active = true
+
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 30)
+
+-- Ombre douce
+local Shadow = Instance.new("ImageLabel")
+Shadow.Parent = Frame
+Shadow.AnchorPoint = Vector2.new(0.5,0.5)
+Shadow.Position = UDim2.fromScale(0.5,0.5)
+Shadow.Size = UDim2.fromScale(1.15,1.15)
+Shadow.BackgroundTransparency = 1
+Shadow.Image = "rbxassetid://1316045217"
+Shadow.ImageTransparency = 0.55
+Shadow.ZIndex = -1
+
+-- Contour cartoon
+local Stroke = Instance.new("UIStroke", Frame)
+Stroke.Color = Color3.fromRGB(140, 110, 200)
+Stroke.Thickness = 4.2
+Stroke.Transparency = 0.15
+Stroke.LineJoinMode = Enum.LineJoinMode.Round
+
+-------------------------------------------------
+-- Titre
+-------------------------------------------------
+local Title = Instance.new("TextLabel")
+Title.Parent = Frame
+Title.Size = UDim2.new(1,0,0,42)
+Title.BackgroundTransparency = 1
+Title.Text = "🌊 FLUXY SCRIPT"
+Title.TextColor3 = Color3.fromRGB(120, 90, 220)
+Title.Font = Enum.Font.IndieFlower
+Title.TextSize = 22
+Title.TextStrokeTransparency = 0.55
+
+-- Petit wobble cartoon
+task.spawn(function()
+    while SG.Parent do
+        Frame.Rotation = math.random(-0.5,0.5)
+        Title.Rotation = math.random(-2,2)
+        task.wait(0.12)
+    end
+end)
+
+-------------------------------------------------
+-- Drag (déplacement de la fenêtre)
+-------------------------------------------------
+local dragging = false
+local dragStart, startPos
+
+Frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Frame.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-------------------------------------------------
+-- Système de boutons
+-------------------------------------------------
+local BUTTON_START_Y = 50
+local BUTTON_HEIGHT  = 38
+local BUTTON_GAP     = 10
+local buttonIndex    = 0
+
+local function CreateBtn(text, emoji, callback)
+    local fixedY = BUTTON_START_Y + buttonIndex * (BUTTON_HEIGHT + BUTTON_GAP)
+    buttonIndex = buttonIndex + 1
+
+    local Btn = Instance.new("TextButton")
+    Btn.Parent = Frame
+    Btn.Size = UDim2.new(0.88,0,0,BUTTON_HEIGHT)
+    Btn.Position = UDim2.new(0.06,0,0,fixedY)
+    Btn.BackgroundColor3 = Color3.fromRGB(185, 155, 255)
+    Btn.Text = emoji.." "..text
+    Btn.TextColor3 = Color3.new(1,1,1)
+    Btn.Font = Enum.Font.IndieFlower
+    Btn.TextSize = 20
+
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0,24)
+
+    Btn.MouseButton1Click:Connect(function()
+        pcall(callback)
+    end)
+end
+
+local function AdjustFrameHeight()
+    local total = BUTTON_START_Y + buttonIndex * (BUTTON_HEIGHT + BUTTON_GAP) + 12
+    Frame.Size = UDim2.new(0,158,0,total)
+end
+
+-------------------------------------------------
+-- 🌊 Fluxy AP Spam (0.1s entre les deux commandes)
+-------------------------------------------------
+CreateBtn("Fluxy AP Spam","🌊",function()
+    local target = GetClosestPlayer()
+    if not target or not target.Name then
+        warn("Fluxy: aucun joueur proche trouvé.")
+        return
+    end
+
+    local playerName = target.Name
+    print("💬 AP Spam envoyé vers : " .. playerName)
+
+    task.spawn(function()
+        SendChatMessage(";balloon " .. playerName)
+        task.wait(0.1)
+        SendChatMessage(";rocket " .. playerName)
+    end)
+end)
+
+-------------------------------------------------
+-- 🔄 Rejoin
+-------------------------------------------------
+CreateBtn("Rejoin","🔄",function()
+    TeleportService:Teleport(game.PlaceId, LocalPlayer)
+end)
+
+-------------------------------------------------
+-- 🚪 Leave Game
+-------------------------------------------------
+CreateBtn("Leave Game","🚪",function()
+    LocalPlayer:Kick("Fluxy Hub on top\n(Code Erreur : 267)")
+end)
+
+AdjustFrameHeight()
+
+-------------------------------------------------
+-- Toggle avec touche INSERT
+-------------------------------------------------
+UIS.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.Insert then
+        SG.Enabled = not SG.Enabled
+    end
+end)
+
+print("✅ Fluxy v7 FULL prêt – AP Spam @0.1s")
